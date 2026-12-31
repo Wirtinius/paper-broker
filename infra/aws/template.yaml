@@ -109,6 +109,7 @@ Resources:
       VPCSecurityGroups: [!Ref DatabaseDoor]
       PubliclyAccessible: false
       BackupRetentionPeriod: 1
+      DeleteAutomatedBackups: true
 
   # ---------------------------------------------------------------- the server
 
@@ -175,7 +176,7 @@ Resources:
       MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 } # a container cannot ask for the role
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
-          Ebs: { VolumeSize: 16, VolumeType: gp3, Encrypted: true }
+          Ebs: { VolumeSize: 16, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
       Tags: [{ Key: Name, Value: broker }]
       # This runs once, at the first start. Everything that may change later is in start.sh
       UserData:

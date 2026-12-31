@@ -1,6 +1,6 @@
 #!/bin/bash
-# Brings the current commit to AWS. The first run creates everything in template.yaml and takes about 15 minutes.
-# Sign in before it: aws login --profile portfolio
+# Brings the current commit to AWS. The first run creates everything in template.yaml, and the database takes the longest.
+# Sign in before it: aws login --profile portfolio. To delete everything again: infra/aws/delete.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export AWS_PROFILE=${AWS_PROFILE:-portfolio} AWS_PAGER=""
