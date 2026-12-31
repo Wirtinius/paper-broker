@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 
 def database(url: str) -> dict:
-    if url.startswith("sqlite"):
+    if url.startswith("sqlite"):  # enough for tests/test_store.py and tests/test_balance.py, no server needed
         return {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}
     parts = urlsplit(url)
     return {
