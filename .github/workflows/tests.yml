@@ -1,0 +1,35 @@
+name: tests
+on: [push, pull_request]
+permissions: { contents: read }
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-go@v5
+        with: { go-version-file: orders/go.mod, cache-dependency-path: orders/go.sum }
+
+      - run: docker compose up -d --build --wait
+
+      - name: wallet
+        working-directory: wallet
+        run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest
+      - name: orders
+        working-directory: orders
+        run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+      - name: portfolio
+        working-directory: portfolio
+        run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest
+
+      - name: break a purchase at every step
+        working-directory: tests
+        run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -n 8
+      - name: kill containers
+        working-directory: tests
+        run: uv run pytest -m kill -s
+
+      - if: failure()
+        run: docker compose logs --tail 200
