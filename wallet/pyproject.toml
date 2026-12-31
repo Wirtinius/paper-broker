@@ -1,0 +1,28 @@
+[project]
+name = "wallet"
+version = "0.1.0"
+description = "Keeps play money as a log of events"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.1,<6.2",
+    "gunicorn>=23",
+    "nats-py>=2.10",
+    "psycopg[binary]>=3.2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pytest-django>=4.9", "ruff>=0.9"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
