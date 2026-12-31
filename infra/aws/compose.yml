@@ -1,0 +1,41 @@
+# What is different on the server: ready images, PostgreSQL in RDS, logs in CloudWatch. start.sh sets the variables
+
+x-logs: &logs
+  logging:
+    driver: awslogs
+    options: { awslogs-region: "${REGION}", awslogs-group: "${LOGS}", tag: "{{.Name}}", mode: non-blocking }
+
+x-service: &service
+  <<: *logs
+  build: !reset null
+  depends_on: !override
+    nats: { condition: service_healthy }
+
+services:
+  web: *logs
+  nats: *logs
+  postgres: !reset null
+
+  wallet:
+    <<: *service
+    image: ${IMAGES}:wallet-${VERSION}
+    environment:
+      DATABASE_URL: postgresql://wallet:${WALLET_PASSWORD}@${DATABASE}/wallet
+
+  wallet-worker:
+    <<: *logs
+    image: ${IMAGES}:wallet-${VERSION}
+    environment:
+      DATABASE_URL: postgresql://wallet:${WALLET_PASSWORD}@${DATABASE}/wallet
+
+  orders:
+    <<: *service
+    image: ${IMAGES}:orders-${VERSION}
+    environment:
+      DATABASE_URL: postgresql://orders:${ORDERS_PASSWORD}@${DATABASE}/orders
+
+  portfolio:
+    <<: *service
+    image: ${IMAGES}:portfolio-${VERSION}
+    environment:
+      DATABASE_URL: postgresql://portfolio:${PORTFOLIO_PASSWORD}@${DATABASE}/portfolio

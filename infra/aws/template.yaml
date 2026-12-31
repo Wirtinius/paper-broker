@@ -1,0 +1,203 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Paper Broker. One server runs the containers, and PostgreSQL runs beside it in RDS. Nobody can connect to them from outside.
+
+Parameters:
+  Image:
+    Type: AWS::EC2::Image::Id
+    Description: The system of the server. deploy.sh takes the newest Amazon Linux on the first day and keeps it.
+
+Resources:
+  # ---------------------------------------------------------------- the network
+
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: broker }]
+
+  Internet:
+    Type: AWS::EC2::InternetGateway
+
+  InternetToNetwork:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Network, InternetGatewayId: !Ref Internet }
+
+  # The server lives here. This part of the network has a way out to the internet
+  ServerSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.0.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags: [{ Key: Name, Value: broker server }]
+
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Network }
+
+  WayOut:
+    Type: AWS::EC2::Route
+    DependsOn: InternetToNetwork
+    Properties: { RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Internet }
+
+  WayOutOfServerSubnet:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref ServerSubnet, RouteTableId: !Ref Routes }
+
+  # The database lives here. RDS asks for two data centers, and there is no way out from either
+  DatabaseSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags: [{ Key: Name, Value: broker database A }]
+
+  DatabaseSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags: [{ Key: Name, Value: broker database B }]
+
+  # ---------------------------------------------------------------- who may connect to whom
+
+  ServerDoor:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The server may call anybody, and nobody may call the server
+      VpcId: !Ref Network
+
+  DatabaseDoor:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Only the server may call the database
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - Description: PostgreSQL
+          IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref ServerDoor
+
+  # ---------------------------------------------------------------- the database
+
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Two data centers for the database
+      SubnetIds: [!Ref DatabaseSubnetA, !Ref DatabaseSubnetB]
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete # play money: nobody needs a last copy of it
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: postgres
+      EngineVersion: "17"
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: broker
+      MasterUserAuthenticationType: iam-db-auth # no password: the role of the server is the key
+      EnableIAMDatabaseAuthentication: true
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      VPCSecurityGroups: [!Ref DatabaseDoor]
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 1
+
+  # ---------------------------------------------------------------- the server
+
+  Images:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: broker
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules": [{"rulePriority": 1, "description": "Three services, the last five versions",
+            "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 15},
+            "action": {"type": "expire"}}]}
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties: { LogGroupName: /broker, RetentionInDays: 14 }
+
+  # What the server may do in AWS. There are no keys on it: programs on the server ask for this role
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns:
+        # Commands come in through Systems Manager, so there is no SSH, no open port and no key file
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: broker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow # take the images
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !GetAtt Images.Arn
+              - Effect: Allow # open the database
+                Action: rds-db:connect
+                Resource: !Sub arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/broker
+              - Effect: Allow # write logs
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref ServerRole] }
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [WayOut, WayOutOfServerSubnet]
+    Properties:
+      InstanceType: t4g.small
+      ImageId: !Ref Image
+      IamInstanceProfile: !Ref ServerProfile
+      SubnetId: !Ref ServerSubnet
+      SecurityGroupIds: [!Ref ServerDoor]
+      CreditSpecification: { CPUCredits: standard } # after a long load the server gets slower, not more expensive
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 } # a container cannot ask for the role
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 16, VolumeType: gp3, Encrypted: true }
+      Tags: [{ Key: Name, Value: broker }]
+      # This runs once, at the first start. Everything that may change later is in start.sh
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash -ex
+          dnf install -y docker git postgresql17 cronie
+          compose=/usr/local/lib/docker/cli-plugins/docker-compose
+          curl -fsSL --create-dirs -o $compose https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-aarch64
+          echo "e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce $compose" | sha256sum --check
+          chmod +x $compose
+
+          cat > /etc/broker.env <<EOF
+          REGION=${AWS::Region}
+          IMAGES=${Images.RepositoryUri}
+          DATABASE=${Database.Endpoint.Address}
+          LOGS=${Logs}
+          EOF
+          git clone https://github.com/Wirtinius/paper-broker.git /opt/broker
+          # Every Monday all accounts are cleared, so that the disks do not fill up
+          echo '0 3 * * 1 root /opt/broker/infra/aws/start.sh --empty 2>&1 | logger -t broker' > /etc/cron.d/broker
+          systemctl enable --now docker crond
+
+Outputs:
+  Server: { Value: !Ref Server }
+  Images: { Value: !GetAtt Images.RepositoryUri }
