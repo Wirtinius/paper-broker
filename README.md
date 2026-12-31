@@ -1,4 +1,4 @@
-# Training broker
+# Paper Broker
 
 A broker with play money, built for practice. You buy shares of made-up companies, and three small services carry every purchase. You can switch one of them off in the middle of a purchase, repair it, and go back to any moment in the past.
 
