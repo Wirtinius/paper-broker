@@ -2,6 +2,8 @@ from uuid import uuid4
 
 import pytest
 
+from accounts import service, store
+
 pytestmark = pytest.mark.django_db
 
 
@@ -26,6 +28,24 @@ def test_the_balance_at_an_earlier_moment(client, account):
     deposit(client, account, 5000)
     deposit(client, account, 700)
     assert client.get(f"/accounts/{account}?version=1").json()["free"] == 5000
+
+
+def test_a_full_account(client, account, monkeypatch):
+    monkeypatch.setattr(service, "FULL", 1)
+    assert deposit(client, account, 5000).status_code == 201
+    answer = deposit(client, account, 5000)
+    assert (answer.status_code, answer.json()) == (409, {"error": "This account is full. Start with an empty one."})
+    assert client.get(f"/accounts/{account}").json()["free"] == 5000
+
+
+def test_a_busy_account(client, account, monkeypatch):
+    """Somebody else is faster ten times in a row."""
+
+    def taken(*args):
+        raise store.Conflict
+
+    monkeypatch.setattr(store, "append", taken)
+    assert deposit(client, account, 5000).status_code == 409
 
 
 @pytest.mark.parametrize("amount", [0, -5, 1.5, "many", None, 10**12])

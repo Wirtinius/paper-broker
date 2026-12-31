@@ -129,6 +129,19 @@ func TestRepeatedRequestPlacesOneOrder(t *testing.T) {
 	equal(t, kinds(t, account), "OrderPlaced")
 }
 
+func TestFullAccountTakesNoMoreOrders(t *testing.T) {
+	defer func(before int) { maxOrders = before }(maxOrders)
+	maxOrders = 2
+	account, first := newID(), newID()
+	equal(t, placeOrder(t, account, first, 1), 201)
+	equal(t, placeOrder(t, account, newID(), 1), 201)
+	equal(t, placeOrder(t, account, newID(), 1), 409)
+	equal(t, placeOrder(t, account, first, 1), 200) // a repeat of an old request is not a new order
+	equal(t, kinds(t, account), "OrderPlaced OrderPlaced")
+	equal(t, wallet(t, account, first, "MoneyHeld"), true) // the purchase that is on its way goes on
+	equal(t, kinds(t, account), "OrderPlaced OrderPlaced SharesIssued")
+}
+
 func TestEightRequestsAtOnce(t *testing.T) {
 	account, same := newID(), newID()
 	var work sync.WaitGroup

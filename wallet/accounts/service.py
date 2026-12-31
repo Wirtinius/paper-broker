@@ -10,12 +10,17 @@ from accounts.balance import Balance, count
 from accounts.models import Event, Outbox
 
 ATTEMPTS = 10
+FULL = 200  # deposits and orders in one account: every request counts all of them, so there has to be an end
 
 type Decision = tuple[str, dict] | None  # an event to write, or None if this was done before
 
 
 class Busy(Exception):
     """Too many others write to this account right now."""
+
+
+class Full(Exception):
+    """The account takes no more deposits. Orders that are on their way still get their answers."""
 
 
 def change(account: UUID, step: str, decide: Callable[[Balance], Decision]) -> Event | None:
@@ -61,6 +66,8 @@ def deposit(account: UUID, deposit: str, amount: int) -> Event | None:
     def decide(balance: Balance) -> Decision:
         if deposit in balance.seen:
             return None
+        if len(balance.seen) >= FULL:
+            raise Full(account)
         return "MoneyDeposited", {"deposit": deposit, "amount": amount}
 
     return change(account, "deposit", decide)

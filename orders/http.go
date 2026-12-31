@@ -9,6 +9,9 @@ import (
 
 const maxShares = 1000
 
+// In one account. Every request counts all of them, so there has to be an end.
+var maxOrders = 100
+
 var uuid = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func isUUID(text string) bool { return uuid.MatchString(text) }
@@ -60,11 +63,19 @@ func (a api) place(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	full := false
 	isNew, err := a.store.change(r.Context(), account, "place", func(book *Book) (Event, Command, bool) {
+		if full = len(book.Orders) >= maxOrders && book.find(order.Order) == nil; full {
+			return Event{}, Command{}, false
+		}
 		return book.place(order.Order, company, order.Shares)
 	})
 	if err != nil {
 		fail(w, err)
+		return
+	}
+	if full {
+		answer(w, 409, map[string]string{"error": "This account is full. Start with an empty one."})
 		return
 	}
 	status := 200

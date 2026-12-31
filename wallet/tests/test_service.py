@@ -57,6 +57,19 @@ def test_a_refused_order_stays_refused(account):
     assert count(store.load(account)).free == 1100
 
 
+def test_a_full_account_takes_no_deposit_but_answers_every_order(account, monkeypatch):
+    monkeypatch.setattr(service, "FULL", 2)
+    service.deposit(account, "d1", 1000)
+    service.hold(account, "a", 300)
+    with pytest.raises(service.Full):
+        service.deposit(account, "d2", 1000)
+    assert service.deposit(account, "d1", 1000) is None  # a repeat is not a new deposit
+    service.hold(account, "b", 300)
+    service.charge(account, "a")
+    service.release(account, "b")
+    assert kinds(account) == ["MoneyDeposited", "MoneyHeld", "MoneyHeld", "MoneyCharged", "MoneyReleased"]
+
+
 def test_charged_money_cannot_be_released_and_the_other_way_round(account):
     service.deposit(account, "d1", 1000)
     service.hold(account, "a", 300)

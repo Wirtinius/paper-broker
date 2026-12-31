@@ -67,7 +67,12 @@ class Deposits(View):
             return refuse(form)
         if answer := down(account):
             return answer
-        event = service.deposit(account, str(form.cleaned_data["deposit"]), form.cleaned_data["amount"])
+        try:
+            event = service.deposit(account, str(form.cleaned_data["deposit"]), form.cleaned_data["amount"])
+        except service.Full:
+            return JsonResponse({"error": "This account is full. Start with an empty one."}, status=409)
+        except service.Busy:
+            return JsonResponse({"error": "Too many requests for this account at once. Try again."}, status=409)
         return show(account, status=201 if event else 200)
 
 
