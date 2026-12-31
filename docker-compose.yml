@@ -13,9 +13,9 @@ x-python-health: &python-health
 
 services:
   web: # the page, and one address for the three services: http://localhost:5195
-    image: caddy:2-alpine
+    image: nginx:1-alpine
     volumes:
-      - ./web/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web/public:/srv:ro
     ports: ["127.0.0.1:5195:80"]
     depends_on:
