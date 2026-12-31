@@ -60,7 +60,7 @@ Every step is one transaction: the event and the messages that follow from it ar
 
 ## Run it
 
-You need Docker. The first start also builds the images.
+You need Docker 25 or newer. The first start also builds the images.
 
 ```bash
 docker compose up

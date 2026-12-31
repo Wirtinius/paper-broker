@@ -6,10 +6,12 @@ x-service: &service
     postgres: { condition: service_healthy }
     nats: { condition: service_healthy }
 
+# Often while a container starts, because others wait for it. Later twice a minute is enough
+x-health: &health { start_period: 1m, start_interval: 1s, interval: 30s }
+
 x-python-health: &python-health
+  <<: *health
   test: python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"
-  interval: 2s
-  retries: 30
 
 services:
   web: # the page, and one address for the three services: http://localhost:5195
@@ -49,7 +51,7 @@ services:
     environment:
       DATABASE_URL: postgresql://orders:orders@postgres/orders
       NATS_URL: nats://nats:4222
-    healthcheck: { test: "wget -qO- http://127.0.0.1:8000/health", interval: 2s, retries: 30 }
+    healthcheck: { <<: *health, test: "wget -qO- http://127.0.0.1:8000/health" }
 
   portfolio: # FastAPI
     <<: *service
@@ -67,7 +69,7 @@ services:
       - ./infra/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
       - postgres:/var/lib/postgresql/data
     ports: ["127.0.0.1:5436:5432"]
-    healthcheck: { test: "pg_isready -h 127.0.0.1 -U portfolio -d portfolio", interval: 2s, retries: 30 }
+    healthcheck: { <<: *health, test: "pg_isready -h 127.0.0.1 -U portfolio -d portfolio" }
     restart: unless-stopped
 
   nats:
@@ -77,7 +79,7 @@ services:
       - ./infra/nats.conf:/etc/nats.conf:ro
       - nats:/data
     ports: ["127.0.0.1:4225:4222"]
-    healthcheck: { test: "wget -qO- http://127.0.0.1:8222/healthz", interval: 2s, retries: 30 }
+    healthcheck: { <<: *health, test: "wget -qO- http://127.0.0.1:8222/healthz" }
     restart: unless-stopped
 
 volumes:
