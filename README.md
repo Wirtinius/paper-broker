@@ -48,7 +48,7 @@ You need Docker.
 docker compose up
 ```
 
-Then open http://localhost:5195, add play money and buy something. A cross in the picture breaks a service at that place, for your account only.
+Then open http://localhost:5195, add play money and buy something. A cross in the picture breaks a service at that place, for your account only. `docker compose down -v` removes everything again.
 
 ## Tests
 
@@ -59,6 +59,8 @@ cd tests
 uv run pytest -n 8
 uv run pytest -m kill -s
 ```
+
+One run on a laptop:
 
 ```text
 wallet-worker killed: 60 purchases, the longest took 2.9 s, the books are right
