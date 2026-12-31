@@ -19,7 +19,8 @@ button{cursor:pointer}
 .wrap{width:min(1180px,100% - 2*var(--pad));margin-inline:auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .head{border-bottom:1px solid var(--line)}
-.head a{display:inline-block;padding:18px 0;color:var(--ink);font-weight:600;text-decoration:none}
+.head .wrap{display:flex;justify-content:space-between;gap:24px}
+.head a{padding:18px 0;color:var(--ink);font-weight:600;text-decoration:none}
 .head a:hover{text-decoration:underline}
 .intro{padding:clamp(28px,4vw,48px) 0 clamp(24px,3vw,36px);display:grid;grid-template-columns:minmax(0,11fr) minmax(0,12fr);gap:12px clamp(28px,5vw,72px);align-items:end}
 .intro p{font-size:1.06rem}
@@ -160,7 +161,7 @@ i.spent{background:var(--spent)}
 .truth dt{margin-top:18px;font-weight:700}
 .truth dd{margin-top:2px;max-width:60ch;text-wrap:pretty}
 .foot{margin-top:clamp(64px,9vw,112px);border-top:1px solid var(--line);padding:22px 0 44px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 56px;font-size:.94rem;color:var(--muted)}
-.foot a{color:var(--ink);font-weight:600;text-decoration:none}
+.foot a{color:var(--ink);font-weight:600;text-decoration:none;margin-right:20px;white-space:nowrap}
 .foot a:hover{text-decoration:underline}
 
 @media (max-width:980px){
