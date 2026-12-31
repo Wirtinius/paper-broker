@@ -96,11 +96,12 @@ func (a api) repair(w http.ResponseWriter, r *http.Request) {
 		refuse(w, "Wrong account")
 		return
 	}
-	if err := a.store.repair(r.Context(), r.PathValue("account")); err != nil {
+	knocks, err := a.store.repair(r.Context(), r.PathValue("account"))
+	if err != nil {
 		fail(w, err)
 		return
 	}
-	answer(w, 200, map[string]any{"fault": nil})
+	answer(w, 200, map[string]any{"fault": nil, "knocks": knocks})
 }
 
 // open returns the account of the request, unless the service is broken for it.

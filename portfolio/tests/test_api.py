@@ -129,7 +129,8 @@ async def test_break_and_repair(client, pool, account):
     assert (answer.status_code, answer.json()["fault"]["knocks"]) == (503, 2)
     assert (await client.get(f"/accounts/{other}")).status_code == 200
 
-    await client.delete(f"/accounts/{account}/fault")
+    repaired = await client.delete(f"/accounts/{account}/fault")
+    assert repaired.json() == {"fault": None, "knocks": 2}
     await deliver(pool, queue)
     assert (await client.get(f"/accounts/{account}")).json()["shares"] == {"saiga": 3}
 

@@ -37,7 +37,7 @@ def test_dies_before_the_work_is_saved(account, send):
     assert kinds(account) == ["MoneyDeposited"]
     assert faults.describe(account)["knocks"] == 2
 
-    faults.repair(account)
+    assert faults.repair(account) == 2
     assert send("hold", amount=300)
     assert kinds(account) == ["MoneyDeposited", "MoneyHeld"]
 
@@ -66,6 +66,7 @@ def test_a_visitor_who_leaves_does_not_break_the_service_for_ever(account, send,
     assert not send("hold", amount=300)
     monkeypatch.setattr(faults, "REPAIRED_AFTER", faults.timedelta(0))
     assert send("hold", amount=300)
+    assert faults.describe(account) is None
 
 
 @pytest.mark.parametrize("body", [b"not json", b"{}", b"[]", b'{"account": "1"}'])

@@ -107,8 +107,7 @@ async def break_it(account: UUID, conn: Connection):
 
 @app.delete("/accounts/{account}/fault")
 async def repair(account: UUID, conn: Connection):
-    await store.repair(conn, account)
-    return {"fault": None}
+    return {"fault": None, "knocks": await store.repair(conn, account)}
 
 
 @app.get("/health")

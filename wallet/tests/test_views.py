@@ -47,7 +47,7 @@ def test_break_and_repair(client, account):
     assert deposit(client, account, 100).status_code == 503
     assert deposit(client, other, 100).status_code == 201  # everybody else goes on
 
-    client.delete(f"/accounts/{account}/fault")
+    assert client.delete(f"/accounts/{account}/fault").json() == {"fault": None, "knocks": 0}
     assert client.get(f"/accounts/{account}").json()["version"] == 0
     assert deposit(client, account, 100).status_code == 201
 

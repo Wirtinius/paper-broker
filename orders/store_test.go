@@ -189,7 +189,8 @@ func TestDeathAtEveryStep(t *testing.T) {
 			equal(t, code, 503)
 			equal(t, reply["fault"].(map[string]any)["knocks"], 3.0)
 
-			call(t, "DELETE", "/accounts/"+account+"/fault", "")
+			_, reply = call(t, "DELETE", "/accounts/"+account+"/fault", "")
+			equal(t, reply["knocks"], 3.0)
 			for _, answer := range []string{test.answer, "MoneyCharged"} {
 				if !wallet(t, account, order, answer) {
 					t.Fatal("the message was not taken after the repair")
@@ -214,6 +215,8 @@ func TestVisitorWhoLeavesDoesNotBreakTheServiceForEver(t *testing.T) {
 	repairedAfter = time.Nanosecond
 	defer func() { repairedAfter = normal }()
 	equal(t, placeOrder(t, account, newID(), 1), 201)
+	_, reply := call(t, "GET", "/accounts/"+account, "")
+	equal(t, reply["fault"], nil)
 }
 
 func TestPostgresRefusesToChangeEvents(t *testing.T) {

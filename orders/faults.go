@@ -37,9 +37,13 @@ func (s *Store) plan(ctx context.Context, account, step, moment string) error {
 	return err
 }
 
-func (s *Store) repair(ctx context.Context, account string) error {
-	_, err := s.db.Exec(ctx, "DELETE FROM faults WHERE account = $1", account)
-	return err
+// repair switches the service on again. It returns how many times the queue came in vain.
+func (s *Store) repair(ctx context.Context, account string) (knocks int, err error) {
+	err = s.db.QueryRow(ctx, "DELETE FROM faults WHERE account = $1 RETURNING knocks", account).Scan(&knocks)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return knocks, err
 }
 
 // reach says that the work has come to this point. It breaks the service here if the visitor asked for it.
@@ -58,10 +62,11 @@ func (s *Store) knock(ctx context.Context, account string) (bool, error) {
 	return done.RowsAffected() > 0, err
 }
 
+// fault returns the fault of this account: a planned one, or one that is here already.
 func (s *Store) fault(ctx context.Context, account string) (*Fault, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT step, moment, coalesce(broken_at > now() - $2::interval, false), knocks
-		FROM faults WHERE account = $1`, account, repairedAfter)
+		SELECT step, moment, broken_at IS NOT NULL, knocks FROM faults
+		WHERE account = $1 AND (broken_at IS NULL OR broken_at > now() - $2::interval)`, account, repairedAfter)
 	if err != nil {
 		return nil, err
 	}

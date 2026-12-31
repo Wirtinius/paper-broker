@@ -67,8 +67,11 @@ async def break_it(conn: AsyncConnection, account: UUID) -> None:
     )
 
 
-async def repair(conn: AsyncConnection, account: UUID) -> None:
-    await conn.execute("DELETE FROM faults WHERE account = %s", (account,))
+async def repair(conn: AsyncConnection, account: UUID) -> int:
+    """Switch the service on again. Returns how many times the queue came in vain."""
+    cursor = await conn.execute("DELETE FROM faults WHERE account = %s RETURNING knocks", (account,))
+    row = await cursor.fetchone()
+    return row["knocks"] if row else 0
 
 
 async def fault(conn: AsyncConnection, account: UUID) -> dict | None:

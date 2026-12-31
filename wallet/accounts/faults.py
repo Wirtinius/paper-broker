@@ -9,6 +9,7 @@ systems that forget to check.
 from datetime import timedelta
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import F, QuerySet
 from django.utils import timezone
 
@@ -27,8 +28,12 @@ def plan(account: UUID, step: str, moment: str) -> None:
     Fault.objects.update_or_create(account=account, defaults=values)
 
 
-def repair(account: UUID) -> None:
-    Fault.objects.filter(account=account).delete()
+def repair(account: UUID) -> int:
+    """Switches the service on again. Returns how many times the queue came in vain."""
+    with transaction.atomic():
+        fault = Fault.objects.select_for_update().filter(account=account).first()
+        Fault.objects.filter(account=account).delete()
+    return fault.knocks if fault else 0
 
 
 def reach(account: UUID, step: str, moment: str) -> bool:
@@ -43,8 +48,9 @@ def knock(account: UUID) -> bool:
 
 
 def describe(account: UUID) -> dict | None:
+    """The fault of this account: a planned one, or one that is here already."""
     fault = Fault.objects.filter(account=account).first()
-    if fault is None:
+    if fault is None or (fault.broken_at and fault.broken_at <= timezone.now() - REPAIRED_AFTER):
         return None
-    is_broken = broken().filter(account=account).exists()
+    is_broken = fault.broken_at is not None
     return {"step": fault.step, "moment": fault.moment, "broken": is_broken, "knocks": fault.knocks}

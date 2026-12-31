@@ -80,8 +80,7 @@ class FaultSwitch(View):
         return JsonResponse({"fault": faults.describe(account)})
 
     def delete(self, request: HttpRequest, account: UUID) -> JsonResponse:
-        faults.repair(account)
-        return JsonResponse({"fault": None})
+        return JsonResponse({"fault": None, "knocks": faults.repair(account)})
 
 
 def health(request: HttpRequest) -> JsonResponse:
