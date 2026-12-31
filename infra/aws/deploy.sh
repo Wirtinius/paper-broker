@@ -3,7 +3,7 @@
 # Sign in before it: aws login --profile portfolio. To delete everything again: infra/aws/delete.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-export AWS_PROFILE=${AWS_PROFILE:-portfolio} AWS_PAGER=""
+export AWS_PROFILE=${AWS_PROFILE:-portfolio} AWS_REGION=${AWS_REGION:-ap-south-1} AWS_PAGER=""
 
 git fetch --quiet
 if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then

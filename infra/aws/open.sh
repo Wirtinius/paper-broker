@@ -2,7 +2,7 @@
 # Shows the page that runs on AWS at http://localhost:5196, until you press Ctrl+C.
 # The server has no open port, so the page comes through Systems Manager. It needs the Session Manager plugin.
 set -euo pipefail
-export AWS_PROFILE=${AWS_PROFILE:-portfolio}
+export AWS_PROFILE=${AWS_PROFILE:-portfolio} AWS_REGION=${AWS_REGION:-ap-south-1}
 
 SERVER=$(aws cloudformation describe-stacks --stack-name broker --output text \
     --query "Stacks[0].Outputs[?OutputKey=='Server'].OutputValue")
