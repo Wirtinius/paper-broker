@@ -73,7 +73,7 @@ func placeOrder(t *testing.T, account, order string, shares int) int {
 func wallet(t *testing.T, account, order, answer string) bool {
 	t.Helper()
 	body := fmt.Sprintf(`{"source": "wallet", "account": %q, "version": 1, "data": {"order": %q}}`, account, order)
-	done, err := do(t.Context(), testStore, "events.wallet."+answer, []byte(body))
+	done, err := do(t.Context(), testStore, "events.wallet."+account+"."+answer, []byte(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestEventMessageAndCommandAreSavedTogether(t *testing.T) {
 	account, order := newID(), newID()
 	equal(t, placeOrder(t, account, order, 3), 201)
 	equal(t, kinds(t, account), "OrderPlaced")
-	equal(t, outbox(t, account), "events.orders.OrderPlaced commands.wallet.hold")
+	equal(t, outbox(t, account), "events.orders."+account+".OrderPlaced commands.wallet.hold")
 }
 
 func TestRepeatedRequestPlacesOneOrder(t *testing.T) {
@@ -255,11 +255,11 @@ func TestWrongInput(t *testing.T) {
 
 func TestUnreadableMessages(t *testing.T) {
 	for _, body := range []string{"not json", "{}", "[]", `{"account": "1", "data": {"order": "a"}}`} {
-		if _, err := do(t.Context(), testStore, "events.wallet.MoneyHeld", []byte(body)); err == nil {
+		if _, err := do(t.Context(), testStore, "events.wallet.x.MoneyHeld", []byte(body)); err == nil {
 			t.Errorf("%s: no error", body)
 		}
 	}
-	if done, err := do(t.Context(), testStore, "events.wallet.MoneyDeposited", []byte("{}")); !done || err != nil {
+	if done, err := do(t.Context(), testStore, "events.wallet.x.MoneyDeposited", []byte("{}")); !done || err != nil {
 		t.Errorf("a deposit is not about any order: %v %v", done, err)
 	}
 }

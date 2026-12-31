@@ -63,7 +63,7 @@ func do(ctx context.Context, store *Store, subject string, body []byte) (bool, e
 // consume listens to the wallet until the context ends.
 func consume(ctx context.Context, store *Store, js jetstream.JetStream) error {
 	queue, err := js.CreateOrUpdateConsumer(ctx, streamName, jetstream.ConsumerConfig{
-		Durable: "orders", FilterSubject: "events.wallet.*",
+		Durable: "orders", FilterSubject: "events.wallet.>",
 		AckPolicy: jetstream.AckExplicitPolicy, AckWait: 5 * time.Second, MaxAckPending: 10_000,
 	})
 	if err != nil {

@@ -57,7 +57,7 @@ def test_dies_after_the_work_is_saved(account, send):
     faults.repair(account)
     assert send("charge")
     assert kinds(account).count("MoneyCharged") == 1
-    assert [message.subject for message in waiting()] == ["events.wallet.MoneyCharged"]
+    assert [message.subject for message in waiting()] == [f"events.wallet.{account}.MoneyCharged"]
 
 
 def test_a_visitor_who_leaves_does_not_break_the_service_for_ever(account, send, monkeypatch):

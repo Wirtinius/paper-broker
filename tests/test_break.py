@@ -1,8 +1,11 @@
 """Break the purchase at every step, on both sides of the moment when the work is saved."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
-from visitor import wait
+from visitor import Visitor, wait
 
 STEPS = [
     ("wallet", "hold", "placed"),
@@ -53,6 +56,30 @@ def test_the_portfolio_catches_up(visitor):
     visitor.repair("portfolio")
     visitor.wait_until_over(order)
     visitor.check_the_books()
+
+
+def histories(number: int) -> list[list[int]]:
+    """Break the portfolio, buy, repair it, and write down every history that it shows while it is catching up."""
+    visitor = Visitor()
+    visitor.deposit(1_000_000)
+    visitor.break_it("portfolio", "now", "before")
+    orders = [visitor.buy("saiga", 1) for _ in range(5)]
+    wait(lambda: all(visitor.order(order)["step"] == "filled" for order in orders), "all are filled")
+    time.sleep(number * 0.04)  # the queue comes twice a second: somebody repairs in the middle of its round
+    visitor.repair("portfolio")
+
+    seen, everything = [], 1 + 5 * len(orders)
+    while not seen or len(seen[-1]) < everything:
+        seen.append([event["position"] for event in visitor.events()])
+    return seen
+
+
+def test_the_past_never_changes():
+    """Whatever the portfolio shows on the way is the beginning of the full history. Nothing gets in between later."""
+    with ThreadPoolExecutor(12) as threads:
+        for seen in threads.map(histories, range(12)):
+            for history in seen:
+                assert history == seen[-1][: len(history)]
 
 
 def test_break_everything_at_once(visitor):

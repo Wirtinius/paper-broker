@@ -44,7 +44,7 @@ def announce(event: Event) -> None:
     event.refresh_from_db(fields=["happened_at"])  # the database has set the time
     Outbox.objects.create(
         account=event.account,
-        subject=f"events.wallet.{event.kind}",
+        subject=f"events.wallet.{event.account}.{event.kind}",
         key=f"wallet:{event.account}:{event.version}",
         body={
             "source": "wallet",

@@ -25,29 +25,19 @@ async def create_tables(conn: AsyncConnection) -> None:
         await conn.execute(SCHEMA)
 
 
-async def save(conn: AsyncConnection, position: int, event: dict) -> bool:
-    """Keep one event. False means that an earlier event of the same account has not come yet.
+async def last_position(conn: AsyncConnection, account: UUID) -> int:
+    cursor = await conn.execute("SELECT max(position) AS last FROM events WHERE account = %s", (account,))
+    return (await cursor.fetchone())["last"] or 0
 
-    So the history here never has holes, and the portfolio is never counted from half of it.
-    """
-    values = {**event, "position": position, "data": Jsonb(event["data"]), "before": event["version"] - 1}
-    cursor = await conn.execute(
+
+async def save(conn: AsyncConnection, position: int, event: dict) -> None:
+    """Keep one event. The same event may stand in the stream twice, the second one changes nothing."""
+    await conn.execute(
         """INSERT INTO events (position, source, account, version, kind, data, happened_at)
-           SELECT %(position)s, %(source)s, %(account)s, %(version)s, %(kind)s, %(data)s, %(happened_at)s
-           WHERE %(before)s = 0 OR EXISTS (
-               SELECT FROM events WHERE account = %(account)s AND source = %(source)s AND version = %(before)s
-           )
+           VALUES (%(position)s, %(source)s, %(account)s, %(version)s, %(kind)s, %(data)s, %(happened_at)s)
            ON CONFLICT DO NOTHING""",
-        values,
+        {**event, "position": position, "data": Jsonb(event["data"])},
     )
-    return cursor.rowcount == 1 or await has(conn, event)
-
-
-async def has(conn: AsyncConnection, event: dict) -> bool:
-    cursor = await conn.execute(
-        "SELECT FROM events WHERE account = %(account)s AND source = %(source)s AND version = %(version)s", event
-    )
-    return cursor.rowcount == 1
 
 
 async def load(conn: AsyncConnection, account: UUID) -> list[dict]:

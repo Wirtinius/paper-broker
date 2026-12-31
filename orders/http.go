@@ -117,7 +117,7 @@ func (a api) open(w http.ResponseWriter, r *http.Request) (string, bool) {
 		return "", false
 	}
 	if fault != nil && fault.Broken {
-		answer(w, 503, map[string]any{"error": "Orders are down", "fault": fault})
+		answer(w, 503, map[string]any{"error": "The orders service is down", "fault": fault})
 		return "", false
 	}
 	return account, true

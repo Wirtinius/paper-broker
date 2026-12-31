@@ -72,7 +72,7 @@ def test_charged_money_cannot_be_released_and_the_other_way_round(account):
 def test_an_event_and_its_message_are_saved_together(account):
     service.deposit(account, "d1", 1000)
     [message] = Outbox.objects.filter(account=account)
-    assert message.subject == "events.wallet.MoneyDeposited"
+    assert message.subject == f"events.wallet.{account}.MoneyDeposited"
     assert (message.body["version"], message.body["data"]) == (1, {"deposit": "d1", "amount": 1000})
 
 

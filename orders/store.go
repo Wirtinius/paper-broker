@@ -101,7 +101,7 @@ func (s *Store) save(ctx context.Context, account, step string, event Event, com
 			Event
 		}{"orders", account, event}
 		key := fmt.Sprintf("orders:%s:%d", account, event.Version)
-		if err := send(ctx, tx, account, "events.orders."+event.Kind, key, news); err != nil {
+		if err := send(ctx, tx, account, "events.orders."+account+"."+event.Kind, key, news); err != nil {
 			return err
 		}
 		if command.Do != "" {
