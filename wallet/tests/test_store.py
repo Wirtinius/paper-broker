@@ -28,7 +28,9 @@ def test_load_only_this_account(account):
 
 def test_append_returns_the_new_event(account):
     event = store.append(account, 0, "MoneyDeposited", {"amount": 100})
-    assert (event.account, event.version, event.kind, event.data) == (account, 1, "MoneyDeposited", {"amount": 100})
+    assert event.version == 1
+    assert (event.kind, event.data) == ("MoneyDeposited", {"amount": 100})
+    assert event.account == account
 
 
 def test_append_gives_the_next_number(account):
