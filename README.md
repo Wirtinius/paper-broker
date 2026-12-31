@@ -119,12 +119,14 @@ cd orders && go test -race ./...
 
 **Why does Orders lead?** The services could also just react to each other's events. But then nobody knows the whole way, and nobody can say where a purchase is stuck.
 
+**What if one visitor asks for too much?** nginx at the front door lets one address send 30 requests a second and change one thing a second, with some room for quick clicks. The address comes from Cloudflare, so there is no limit on your own computer. An account takes 100 purchases, because every request counts its whole history.
+
 **Are three services needed here?** No. One service with one database would do all this in one transaction, and that is what I would build for a real product of this size. Separate services pay off when different teams own the money and the trading, or when one part must work while another is down. This project is about the price of that.
 
 ## What is missing
 
 - Sign-in. Your account is a random number in your browser, and whoever knows the number can use it.
-- Limits for one visitor and a cleanup of old accounts. A public copy needs both.
+- A cleanup of old accounts. A public copy needs one.
 - A timer in Orders that asks again when a purchase stands still for a minute. If the disk of the queue dies, the messages in it are gone, and nobody repeats them.
 - Metrics. The first two alerts would be the age of the oldest message in an outbox, and the number of purchases that are not over after a minute.
 - Selling shares, and prices that move.
