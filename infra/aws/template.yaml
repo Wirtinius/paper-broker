@@ -172,7 +172,7 @@ Resources:
       IamInstanceProfile: !Ref ServerProfile
       SubnetId: !Ref ServerSubnet
       SecurityGroupIds: [!Ref ServerDoor]
-      CreditSpecification: { CPUCredits: standard } # after a long load the server gets slower, not more expensive
+      CreditSpecification: { CPUCredits: unlimited } # full speed for a visitor. A whole day at full load would add $1.5
       MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 } # a container cannot ask for the role
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
