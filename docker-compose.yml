@@ -1,6 +1,65 @@
 name: broker
 
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    nats: { condition: service_healthy }
+
+x-python-health: &python-health
+  test: python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"
+  interval: 2s
+  retries: 30
+
 services:
+  web: # the page, and one address for the three services: http://localhost:5195
+    image: caddy:2-alpine
+    volumes:
+      - ./web/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web/public:/srv:ro
+    ports: ["127.0.0.1:5195:80"]
+    depends_on:
+      wallet: { condition: service_healthy }
+      orders: { condition: service_healthy }
+      portfolio: { condition: service_healthy }
+    restart: unless-stopped
+
+  wallet: # Django: answers the page
+    <<: *service
+    build: wallet
+    image: broker-wallet
+    command: sh -c "python manage.py migrate --no-input && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 8"
+    environment: &wallet
+      DATABASE_URL: postgresql://wallet:wallet@postgres/wallet
+      NATS_URL: nats://nats:4222
+    healthcheck: *python-health
+
+  wallet-worker: # the same code: takes commands from the queue, sends events out
+    image: broker-wallet
+    command: python manage.py worker
+    environment: *wallet
+    depends_on:
+      wallet: { condition: service_healthy }
+    restart: unless-stopped
+
+  orders: # Go
+    <<: *service
+    build: orders
+    image: broker-orders
+    environment:
+      DATABASE_URL: postgresql://orders:orders@postgres/orders
+      NATS_URL: nats://nats:4222
+    healthcheck: { test: "wget -qO- http://127.0.0.1:8000/health", interval: 2s, retries: 30 }
+
+  portfolio: # FastAPI
+    <<: *service
+    build: portfolio
+    image: broker-portfolio
+    environment:
+      DATABASE_URL: postgresql://portfolio:portfolio@postgres/portfolio
+      NATS_URL: nats://nats:4222
+    healthcheck: *python-health
+
   postgres:
     image: postgres:17-alpine
     environment: { POSTGRES_PASSWORD: postgres }
@@ -9,6 +68,7 @@ services:
       - postgres:/var/lib/postgresql/data
     ports: ["127.0.0.1:5436:5432"]
     healthcheck: { test: "pg_isready -h 127.0.0.1 -U portfolio -d portfolio", interval: 2s, retries: 30 }
+    restart: unless-stopped
 
   nats:
     image: nats:2-alpine
@@ -18,6 +78,7 @@ services:
       - nats:/data
     ports: ["127.0.0.1:4225:4222"]
     healthcheck: { test: "wget -qO- http://127.0.0.1:8222/healthz", interval: 2s, retries: 30 }
+    restart: unless-stopped
 
 volumes:
   postgres:

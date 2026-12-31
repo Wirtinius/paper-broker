@@ -1,0 +1,23 @@
+# One address for the page and the three services behind it
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode gzip
+
+	handle_path /api/wallet/* {
+		reverse_proxy wallet:8000
+	}
+	handle_path /api/orders/* {
+		reverse_proxy orders:8000
+	}
+	handle_path /api/portfolio/* {
+		reverse_proxy portfolio:8000
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}
