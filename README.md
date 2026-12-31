@@ -1,6 +1,6 @@
 # Training broker
 
-A broker with play money. You buy shares of made-up companies, and three small services carry every purchase. You can switch one of them off in the middle of a purchase, repair it, and go back to any moment in the past.
+A broker with play money, built for practice. You buy shares of made-up companies, and three small services carry every purchase. You can switch one of them off in the middle of a purchase, repair it, and go back to any moment in the past.
 
 ![A purchase that is stuck: the wallet has taken the money and went off before it could tell anybody](docs/page.png)
 
@@ -13,6 +13,26 @@ The question behind it: the money and the shares live in different databases, so
 - History is never rewritten. The portfolio at any moment in the past is counted from the events, and it is the same every time.
 
 ## How it works
+
+```mermaid
+flowchart LR
+    page([Page]) --> orders & wallet & portfolio
+    orders["<b>Orders</b>, Go<br>leads the purchase<br>its own PostgreSQL"]
+    wallet["<b>Wallet</b>, Django<br>holds and charges money<br>its own PostgreSQL"]
+    portfolio["<b>Portfolio</b>, FastAPI<br>counts and rewinds<br>its own PostgreSQL"]
+    orders <-- commands, answers --> queue
+    wallet <-- commands, answers --> queue
+    portfolio -- reads every event --- queue
+    queue["<b>NATS JetStream</b><br>keeps a message<br>until it is confirmed"]
+```
+
+The services do not call each other. If one of them is down, the messages for it wait in the queue.
+
+1. **Orders** leads the purchase. It knows the steps, and it knows how to go back: if there are no shares left, it asks the wallet to release the money.
+2. **Wallet** holds, charges or releases money. It does not know what a share is.
+3. **Portfolio** copies the events of both and answers what you own now, or owned after any event. A purchase does not need it.
+
+One purchase:
 
 ```mermaid
 sequenceDiagram
@@ -32,23 +52,26 @@ sequenceDiagram
     W-->>P: every event
 ```
 
-The boxes are events. A service only adds them to its own PostgreSQL database and never changes them. The arrows are messages in NATS JetStream: the services do not call each other.
-
-1. **Orders** leads the purchase. It knows the steps, and it knows how to go back: if there are no shares left, it asks the wallet to release the money.
-2. **Wallet** holds, charges or releases money. It does not know what a share is.
-3. **Portfolio** copies the events of both and answers what you own now, or owned after any event. A purchase does not need it.
+The boxes are events, the arrows are messages. A service only adds events to its database and never changes them.
 
 Every step is one transaction: the event and the messages that follow from it are saved together. A loop in the same service sends the messages, waits until the queue has them on disk, and only then deletes them.
 
 ## Run it
 
-You need Docker.
+You need Docker. The first start also builds the images.
 
 ```bash
 docker compose up
 ```
 
 Then open http://localhost:5195, add play money and buy something. A cross in the picture breaks a service at that place, for your account only. `docker compose down -v` removes everything again.
+
+## Where to start reading
+
+- [`orders/book.go`](orders/book.go): `place` and `react` are the whole purchase, without a database or a queue.
+- [`wallet/accounts/service.py`](wallet/accounts/service.py): `change` reads the history, decides, and saves the event and its message together.
+- [`portfolio/app/count.py`](portfolio/app/count.py): the portfolio, counted from events, now or at any moment in the past.
+- [`tests/test_break.py`](tests/test_break.py): what happens to a purchase when a service breaks at each step.
 
 ## Tests
 
