@@ -9,6 +9,7 @@ git fetch --quiet
 if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
     echo "Commit and push first: the server takes the files from GitHub" && exit 1
 fi
+docker info > /dev/null 2>&1 || { echo "Start Docker first: it builds the images" && exit 1; }
 COMMIT=$(git rev-parse HEAD) VERSION=$(git rev-parse --short HEAD)
 
 stack() { aws cloudformation describe-stacks --stack-name broker --output text --query "Stacks[0].$1"; }
@@ -39,3 +40,4 @@ sleep 3
 while [[ $(answer Status) =~ ^(Pending|InProgress|Delayed)$ ]]; do sleep 3; done
 answer StandardOutputContent
 [ "$(answer Status)" = Success ] || { answer StandardErrorContent && exit 1; }
+echo "To see the page: infra/aws/open.sh"
