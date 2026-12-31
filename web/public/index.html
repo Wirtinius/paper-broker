@@ -1,1 +1,119 @@
-<!doctype html><title>Training broker</title><h1>The page comes later</h1>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buy shares, then break the broker</title>
+<meta name="description" content="A training broker with play money. Three small services carry every purchase. Switch one off halfway and see that the money is neither lost nor taken twice.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<link rel="modulepreload" href="js/page.js">
+<link rel="modulepreload" href="js/api.js">
+<link rel="modulepreload" href="js/count.js">
+<link rel="modulepreload" href="js/past.js">
+<link rel="modulepreload" href="js/route.js">
+<link rel="modulepreload" href="js/words.js">
+</head>
+<body>
+<a class="skip" href="#broker">Skip to the broker</a>
+<header class="head"><div class="wrap"><a href="https://alenserikbayev.com">Alen Serikbayev</a></div></header>
+<main class="wrap">
+
+<div class="intro">
+  <h1>Buy shares, then break the broker</h1>
+  <p>Play money, made-up companies, and three small services that carry every purchase. Switch one of them off halfway: the purchase waits, and after the repair it goes on. No money gets lost, and none is taken twice.</p>
+  <noscript><p><b>This page needs JavaScript: it talks to three services while you use it.</b></p></noscript>
+</div>
+
+<section id="broker" class="desk" aria-label="The broker">
+  <form id="buy" data-form>
+    <div class="cash">
+      <p>Free play money <output data-free>$0.00</output></p>
+      <button type="button" data-deposit>Add $1,000</button>
+    </div>
+    <fieldset data-companies>
+      <legend class="sr">Company</legend>
+      <div class="titles" aria-hidden="true"><span>Company</span><span>Price</span><span>Yours</span></div>
+    </fieldset>
+    <template data-company-row><label class="company"><input type="radio" name="company"><span class="who"><b class="name"></b> <span class="left"></span></span><span class="price"></span><span class="mine"></span></label></template>
+    <div class="order">
+      <div class="shares"><button type="button" data-less aria-label="One share less">−</button><input data-shares type="number" inputmode="numeric" min="1" max="1000" value="3" aria-label="Number of shares"><button type="button" data-more aria-label="One share more">+</button></div>
+      <button data-buy>Buy</button>
+    </div>
+    <p class="small">No sign-in: your browser keeps a random account number. <button type="button" class="link" data-again>Start with an empty account</button></p>
+  </form>
+  <div class="way">
+    <p class="hint" data-hint>Choose a cross to break the next purchase there.</p>
+    <div class="picture" data-picture></div>
+    <div class="said"><div><p data-said aria-live="polite"></p><p data-in-vain></p></div><button type="button" data-repair hidden>Repair</button><button form="buy" class="here" data-buy-here hidden>Buy</button></div>
+  </div>
+</section>
+
+<section class="books" aria-labelledby="books-title">
+  <h2 id="books-title">You put in <span data-put>$0.00</span></h2>
+  <p class="checked" data-checked></p>
+  <div class="bar" aria-hidden="true"><i class="free" data-bar-free></i><i class="held" data-bar-held></i><i class="spent" data-bar-spent></i></div>
+  <dl>
+    <div><dt><i class="free"></i>Free</dt><dd data-part-free>$0.00</dd></div>
+    <div><dt><i class="held"></i>Held for a purchase</dt><dd data-part-held>$0.00</dd></div>
+    <div><dt><i class="spent"></i>Paid for shares</dt><dd data-part-spent>$0.00</dd></div>
+  </dl>
+</section>
+
+<section class="part past" aria-labelledby="past-title" data-past>
+  <h2 id="past-title">Go back to any moment</h2>
+  <p>The services never overwrite anything, they only write down what has happened. Your money and your shares are counted from these lines, so the past is still there. Move the line.</p>
+  <p class="nothing">Nothing has happened in your account yet. Add play money, and the first column will stand here.</p>
+  <div class="chart" data-chart>
+    <svg data-columns aria-hidden="true" preserveAspectRatio="none"><path class="free"/><path class="held"/><path class="spent"/><rect class="later" y="0"/><path class="moment"/></svg>
+    <input type="range" data-moment min="0" max="0" step="1" value="0" aria-label="A moment in the past of your account">
+  </div>
+  <div class="moments">
+    <div class="then">
+      <p class="when"><b data-which></b><span data-event></span></p>
+      <dl>
+        <div><dt>Free</dt><dd data-free></dd></div>
+        <div><dt>Held</dt><dd data-held></dd></div>
+        <div><dt>Paid</dt><dd data-spent></dd></div>
+        <div class="wide"><dt>Shares</dt><dd data-shares></dd></div>
+      </dl>
+      <p class="same" data-same></p>
+      <button type="button" data-back hidden>Back to now</button>
+    </div>
+    <ol class="log" data-log tabindex="0" aria-label="Everything that has happened in your account"></ol>
+  </div>
+</section>
+
+<section class="part" aria-labelledby="inside-title">
+  <h2 id="inside-title">What keeps the money right</h2>
+  <div class="two">
+    <div><h3>Lines are only added</h3><p>Every service keeps a log: money held, shares issued, money taken. The balance is not stored anywhere, it is counted from the log. The database refuses to change or delete a line.</p></div>
+    <div><h3>The line and its message are saved together</h3><p>When the wallet takes money, it saves the line in the log and the message about it in one transaction. If the wallet goes off before the message leaves, the message is still there after the repair.</p></div>
+    <div><h3>The same message may come twice</h3><p>The queue brings a message again until somebody confirms it. So the wallet looks into its log first. If the money for this order is taken already, there is nothing to do.</p></div>
+    <div><h3>There is only one line number seven</h3><p>The lines of an account are numbered. If two requests want to write the same number at the same moment, the database lets one through, and the other one counts again. So nobody spends the same dollar twice.</p></div>
+  </div>
+</section>
+
+<section class="part" aria-labelledby="real-title">
+  <h2 id="real-title">What is real and what is a game</h2>
+  <div class="truth">
+    <div><h3>Real</h3><dl>
+      <dt>The services</dt><dd>Orders is written in Go, the wallet in Django and the portfolio in FastAPI. They are separate programs, each with its own PostgreSQL database. They talk to each other only through a queue, NATS JetStream.</dd>
+      <dt>The waiting</dt><dd>While a service is off, your message lies in the queue. The queue brings it again about once a second, and the page shows how often it came.</dd>
+      <dt>The crashes in the tests</dt><dd>The tests kill the running programs, the queue and the database while ten visitors buy. Then they start them again and check every cent.</dd>
+    </dl></div>
+    <div><h3>A game</h3><dl>
+      <dt>The money and the companies</dt><dd>Nobody pays anything here, the companies do not exist, and their prices never change.</dd>
+      <dt>The cross</dt><dd>A service goes off for you only. It answers you with an error, takes no messages of yours and sends none. For everybody else it works. After three minutes it repairs itself.</dd>
+      <dt>The speed</dt><dd>The picture shows the steps slowly, so that you can follow them. The real time stands under it.</dd>
+    </dl></div>
+  </div>
+</section>
+
+</main>
+<footer class="wrap foot"><p><a href="https://alenserikbayev.com">Alen Serikbayev</a></p><p>A training project. This is not a real broker and not investment advice.</p></footer>
+<script type="module" src="js/page.js"></script>
+</body>
+</html>
