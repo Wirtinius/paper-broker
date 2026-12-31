@@ -89,7 +89,7 @@
 <section class="part" aria-labelledby="inside-title">
   <h2 id="inside-title">What keeps the money right</h2>
   <div class="two">
-    <div><h3>Lines are only added</h3><p>Every service keeps a log: money held, shares issued, money taken. The balance is not stored anywhere, it is counted from the log. The database refuses to change or delete a line.</p></div>
+    <div><h3>Lines are only added</h3><p>The wallet and Orders write down everything they do: money held, shares issued, money taken. The balance is not stored anywhere, it is counted from these lines. The database refuses to change or delete a line.</p></div>
     <div><h3>The line and its message are saved together</h3><p>When the wallet takes money, it saves the line in the log and the message about it in one transaction. If the wallet goes off before the message leaves, the message is still there after the repair.</p></div>
     <div><h3>The same message may come twice</h3><p>The queue brings a message again until somebody confirms it. So the wallet looks into its log first. If the money for this order is taken already, there is nothing to do.</p></div>
     <div><h3>There is only one line number seven</h3><p>The lines of an account are numbered. If two requests want to write the same number at the same moment, the database lets one through, and the other one counts again. So nobody spends the same dollar twice.</p></div>
