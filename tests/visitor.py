@@ -24,7 +24,7 @@ def wait(condition: Callable, what: str, timeout: float = 30):
 class Visitor:
     def __init__(self) -> None:
         self.account = str(uuid4())
-        self.http = httpx.Client(base_url=URL, timeout=10)
+        self.http = httpx.Client(base_url=URL, timeout=10, limits=httpx.Limits(max_keepalive_connections=50))
         self.deposited = 0
 
     def ask(self, service: str, path: str = "", method: str = "GET", **body) -> httpx.Response:
