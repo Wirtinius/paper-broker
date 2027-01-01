@@ -30,7 +30,7 @@ services:
     <<: *service
     build: wallet
     image: broker-wallet
-    command: sh -c "python manage.py migrate --no-input && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 8"
+    command: sh -c "python manage.py migrate --no-input && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 8 --no-control-socket"
     environment: &wallet
       DATABASE_URL: postgresql://wallet:wallet@postgres/wallet
       NATS_URL: nats://nats:4222
