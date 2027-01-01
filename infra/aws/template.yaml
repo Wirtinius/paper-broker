@@ -29,7 +29,7 @@ Resources:
     Properties:
       VpcId: !Ref Network
       CidrBlock: 10.0.0.0/24
-      AvailabilityZone: !Sub ${AWS::Region}c # another letter if Amazon has no free server here
+      AvailabilityZone: !Sub ${AWS::Region}a # another letter if Amazon has no free server here
       MapPublicIpOnLaunch: true
       Tags: [{ Key: Name, Value: broker server }]
 
