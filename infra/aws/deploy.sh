@@ -13,13 +13,19 @@ docker info > /dev/null 2>&1 || { echo "Start Docker first: it builds the images
 COMMIT=$(git rev-parse HEAD) VERSION=$(git rev-parse --short HEAD)
 
 stack() { aws cloudformation describe-stacks --stack-name broker --output text --query "Stacks[0].$1"; }
+why() { aws cloudformation describe-stack-events --stack-name broker --output text \
+    --query "StackEvents[?ends_with(ResourceStatus, 'FAILED')].[LogicalResourceId, ResourceStatusReason]"; }
+
+if [ "$(stack StackStatus 2> /dev/null)" = ROLLBACK_COMPLETE ]; then
+    infra/aws/delete.sh # the first run has failed: AWS has removed the parts, and the empty list is in the way
+fi
 
 echo "1. The parts: network, database, server"
 # The server keeps its system: another image would mean another server
 IMAGE=$(stack "Parameters[?ParameterKey=='Image'].ParameterValue" 2> /dev/null || aws ssm get-parameter --output text \
     --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 --query Parameter.Value)
 aws cloudformation deploy --stack-name broker --template-file infra/aws/template.yaml --capabilities CAPABILITY_IAM \
-    --parameter-overrides Image="$IMAGE" --no-fail-on-empty-changeset
+    --parameter-overrides Image="$IMAGE" --no-fail-on-empty-changeset || { why && exit 1; }
 IMAGES=$(stack "Outputs[?OutputKey=='Images'].OutputValue")
 SERVER=$(stack "Outputs[?OutputKey=='Server'].OutputValue")
 
