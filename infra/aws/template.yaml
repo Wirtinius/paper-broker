@@ -29,7 +29,7 @@ Resources:
     Properties:
       VpcId: !Ref Network
       CidrBlock: 10.0.0.0/24
-      AvailabilityZone: !Select [0, !GetAZs ""]
+      AvailabilityZone: !Sub ${AWS::Region}b
       MapPublicIpOnLaunch: true
       Tags: [{ Key: Name, Value: broker server }]
 
@@ -46,22 +46,23 @@ Resources:
     Type: AWS::EC2::SubnetRouteTableAssociation
     Properties: { SubnetId: !Ref ServerSubnet, RouteTableId: !Ref Routes }
 
-  # The database lives here. RDS asks for two data centers, and there is no way out from either
-  DatabaseSubnetA:
-    Type: AWS::EC2::Subnet
-    Properties:
-      VpcId: !Ref Network
-      CidrBlock: 10.0.1.0/24
-      AvailabilityZone: !Select [0, !GetAZs ""]
-      Tags: [{ Key: Name, Value: broker database A }]
-
+  # The database lives here. RDS asks for two data centers, and there is no way out from either.
+  # Data center a of Mumbai does not have db.t4g.micro
   DatabaseSubnetB:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Network
-      CidrBlock: 10.0.2.0/24
-      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Sub ${AWS::Region}b
       Tags: [{ Key: Name, Value: broker database B }]
+
+  DatabaseSubnetC:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Sub ${AWS::Region}c
+      Tags: [{ Key: Name, Value: broker database C }]
 
   # ---------------------------------------------------------------- who may connect to whom
 
@@ -89,7 +90,7 @@ Resources:
     Type: AWS::RDS::DBSubnetGroup
     Properties:
       DBSubnetGroupDescription: Two data centers for the database
-      SubnetIds: [!Ref DatabaseSubnetA, !Ref DatabaseSubnetB]
+      SubnetIds: [!Ref DatabaseSubnetB, !Ref DatabaseSubnetC]
 
   Database:
     Type: AWS::RDS::DBInstance
