@@ -3,9 +3,10 @@
 from itertools import count as numbers
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 
-from app import store
+from app import api, store
 from app.consumer import take
 
 ORDER = {"order": "a", "company": "saiga", "shares": 3, "price": 4200, "amount": 12600}
@@ -136,6 +137,26 @@ async def test_break_and_repair(client, stream, bring, account):
     assert repaired.json() == {"fault": None, "knocks": 2}
     assert await bring(*positions) == [True] * 6
     assert (await client.get(f"/accounts/{account}")).json()["shares"] == {"saiga": 3}
+
+
+async def test_saves_before_it_answers(client, pool, account):
+    """Whoever reads the answer may ask again at once. By then the change must be in the database."""
+    faults = []
+
+    async def watched(scope, receive, send):
+        async def look_first(message):
+            async with pool.connection() as conn:
+                faults.append(await store.fault(conn, UUID(account)))
+            await send(message)
+
+        await api.app(scope, receive, look_first)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(watched), base_url="http://portfolio") as visitor:
+        await visitor.put(f"/accounts/{account}/fault")
+        assert all(faults)
+        faults.clear()
+        await visitor.delete(f"/accounts/{account}/fault")
+        assert not any(faults)
 
 
 async def test_a_visitor_who_leaves_does_not_break_the_service_for_ever(client, account, monkeypatch):

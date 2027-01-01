@@ -41,7 +41,8 @@ async def connection(request: Request):
         yield conn
 
 
-Connection = Annotated[AsyncConnection, Depends(connection)]
+# "function": the transaction ends before the answer goes out. By default FastAPI answers first and saves after it
+Connection = Annotated[AsyncConnection, Depends(connection, scope="function")]
 
 
 class Down(Exception):
