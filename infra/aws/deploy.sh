@@ -1,6 +1,6 @@
 #!/bin/bash
 # Brings the current commit to AWS. The first run creates everything in template.yaml, and the database takes the longest.
-# Sign in before it: aws login --profile portfolio. To delete everything again: infra/aws/delete.sh
+# Sign in before it, once in 12 hours: aws login --profile portfolio. To delete everything again: infra/aws/delete.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export AWS_PROFILE=${AWS_PROFILE:-portfolio} AWS_REGION=${AWS_REGION:-ap-south-1} AWS_PAGER=""
@@ -45,5 +45,5 @@ answer() { aws ssm get-command-invocation --instance-id "$SERVER" --command-id "
 sleep 3
 while [[ $(answer Status) =~ ^(Pending|InProgress|Delayed)$ ]]; do sleep 3; done
 answer StandardOutputContent
-[ "$(answer Status)" = Success ] || { answer StandardErrorContent && exit 1; }
+[ "$(answer Status)" = Success ] || { answer "[StatusDetails, StandardErrorContent]" && exit 1; }
 echo "To see the page: infra/aws/open.sh"
